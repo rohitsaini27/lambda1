@@ -1,0 +1,13 @@
+# Local secrets. Keep .env.example; ignore the real .env.
+.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

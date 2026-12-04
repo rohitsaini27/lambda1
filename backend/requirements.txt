@@ -1,0 +1,15 @@
+# Install these yourself from the backend folder:
+#   pip install -r requirements.txt
+#
+# Pydantic is not listed on its own. FastAPI already depends on it.
+
+# Web framework. Routes, dependency injection, and the automatic /docs page.
+fastapi>=0.115.0
+
+# Server that runs the FastAPI app.
+# The [standard] extra includes the file watcher used by: uvicorn --reload
+uvicorn[standard]>=0.32.0
+
+# MongoDB driver. Version 4.13 and newer include the async client
+# (from pymongo import AsyncMongoClient). No separate async driver is required.
+pymongo>=4.13
