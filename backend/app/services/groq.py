@@ -72,7 +72,12 @@ def parse_analysis_text(content: str) -> ComplaintAnalysis:
         raise GroqAnalysisError("Groq could not analyze this complaint.") from exc
 
 
-def request_analysis(api_key: str, model: str, complaint: str) -> ComplaintAnalysis:
+def request_analysis(
+    api_key: str,
+    model: str,
+    complaint: str,
+    timeout_seconds: int = 20,
+) -> ComplaintAnalysis:
     """Send one complaint to Groq and return the checked analysis.
 
     urllib is synchronous: this function waits until Groq answers.
@@ -93,7 +98,7 @@ def request_analysis(api_key: str, model: str, complaint: str) -> ComplaintAnaly
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
             payload = json.loads(response.read().decode("utf-8"))
         content = payload["choices"][0]["message"]["content"]
     except urllib.error.HTTPError as exc:

@@ -17,6 +17,12 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BACKEND_DIR / ".env"
 
 
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+
 class Settings(BaseModel):
     """Configuration the rest of the app can rely on.
 
@@ -26,16 +32,16 @@ class Settings(BaseModel):
 
     mongodb_uri: str = ""
     database_name: str = ""
+    mongodb_max_pool_size: int = 5
     app_name: str = "AI Customer Support"
     # The React dev server (Vite) runs on port 5173.
     # localhost and 127.0.0.1 are different origins to a browser, so both are listed.
-    cors_origins: list[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ]
+    cors_origins: list[str] = list(DEFAULT_CORS_ORIGINS)
     groq_api_key: str = ""
     # Used only when groq_api_key is set. Change GROQ_MODEL in .env if Groq rejects this name.
     groq_model: str = "openai/gpt-oss-20b"
+    # Kept below API Gateway's 30-second timeout so Lambda can fail gracefully.
+    groq_timeout_seconds: int = 20
     # Shared passphrase for the agent desk. The public complaint form does not use it.
     agent_key: str = ""
     # Kept for the commented-out n8n webhook. The running app does not call it.
@@ -104,8 +110,16 @@ def get_settings() -> Settings:
     # Missing keys become empty strings. The server still starts.
     mongodb_uri = os.getenv("MONGODB_URI", "").strip()
     database_name = os.getenv("DATABASE_NAME", "").strip()
+    mongodb_max_pool_size_text = os.getenv("MONGODB_MAX_POOL_SIZE", "").strip() or "5"
+    raw_cors_origins = os.getenv("CORS_ORIGINS", "").strip()
+    cors_origins = (
+        [origin.strip().rstrip("/") for origin in raw_cors_origins.split(",") if origin.strip()]
+        if raw_cors_origins
+        else list(DEFAULT_CORS_ORIGINS)
+    )
     groq_api_key = os.getenv("GROQ_API_KEY", "").strip()
     groq_model = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-20b"
+    groq_timeout_text = os.getenv("GROQ_TIMEOUT_SECONDS", "").strip() or "20"
     agent_key = os.getenv("AGENT_KEY", "").strip()
     n8n_webhook_url = os.getenv("N8N_WEBHOOK_URL", "").strip()
     smtp_host = os.getenv("SMTP_HOST", "").strip() or "smtp.gmail.com"
@@ -119,11 +133,24 @@ def get_settings() -> Settings:
     except ValueError:
         smtp_port = 587
 
+    try:
+        groq_timeout_seconds = max(1, int(groq_timeout_text))
+    except ValueError:
+        groq_timeout_seconds = 20
+
+    try:
+        mongodb_max_pool_size = max(1, int(mongodb_max_pool_size_text))
+    except ValueError:
+        mongodb_max_pool_size = 5
+
     return Settings(
         mongodb_uri=mongodb_uri,
         database_name=database_name,
+        mongodb_max_pool_size=mongodb_max_pool_size,
+        cors_origins=cors_origins,
         groq_api_key=groq_api_key,
         groq_model=groq_model,
+        groq_timeout_seconds=groq_timeout_seconds,
         agent_key=agent_key,
         n8n_webhook_url=n8n_webhook_url,
         smtp_host=smtp_host,

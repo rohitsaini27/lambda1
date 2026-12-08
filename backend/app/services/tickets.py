@@ -216,6 +216,7 @@ async def analyze_document(document: dict[str, Any], *, required: bool) -> dict[
             settings.groq_api_key,
             settings.groq_model,
             document["message"],
+            settings.groq_timeout_seconds,
         )
     except GroqAnalysisError:
         logger.exception("Complaint analysis failed")

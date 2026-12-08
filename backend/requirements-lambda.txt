@@ -1,0 +1,6 @@
+# Runtime dependencies for AWS Lambda (Linux Python 3.12).
+# Kept lean: no uvicorn/watchfiles/httptools dev server extras.
+
+fastapi>=0.115.0
+pymongo>=4.13
+mangum>=0.19.0

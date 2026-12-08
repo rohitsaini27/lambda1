@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: AI Customer Support FastAPI backend on AWS Lambda + API Gateway HTTP API
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+    Architectures:
+      - x86_64
+
+Parameters:
+  DatabaseName:
+    Type: String
+    Default: ""
+  CorsOrigins:
+    Type: String
+    Default: "http://localhost:5173,http://127.0.0.1:5173"
+  GroqModel:
+    Type: String
+    Default: "openai/gpt-oss-20b"
+  GroqTimeoutSeconds:
+    Type: Number
+    Default: 20
+  MongoDbMaxPoolSize:
+    Type: Number
+    Default: 5
+  MongoDbUri:
+    Type: String
+    NoEcho: true
+    Default: ""
+  GroqApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+  AgentKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+  SmtpHost:
+    Type: String
+    Default: "smtp.gmail.com"
+  SmtpPort:
+    Type: Number
+    Default: 587
+  SmtpUser:
+    Type: String
+    Default: ""
+  SmtpPassword:
+    Type: String
+    NoEcho: true
+    Default: ""
+
+Resources:
+  SupportApi:
+    # HTTP API (v2) using the $default stage.
+    # CORS is intentionally handled by FastAPI's CORSMiddleware (via CORS_ORIGINS)
+    # so there is a single source of truth and no conflicting CORS headers.
+    Type: AWS::Serverless::HttpApi
+
+  SupportApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: app.lambda_handler.handler
+      Environment:
+        Variables:
+          MONGODB_URI: !Ref MongoDbUri
+          DATABASE_NAME: !Ref DatabaseName
+          MONGODB_MAX_POOL_SIZE: !Ref MongoDbMaxPoolSize
+          CORS_ORIGINS: !Ref CorsOrigins
+          GROQ_API_KEY: !Ref GroqApiKey
+          GROQ_MODEL: !Ref GroqModel
+          GROQ_TIMEOUT_SECONDS: !Ref GroqTimeoutSeconds
+          AGENT_KEY: !Ref AgentKey
+          SMTP_HOST: !Ref SmtpHost
+          SMTP_PORT: !Ref SmtpPort
+          SMTP_USER: !Ref SmtpUser
+          SMTP_PASSWORD: !Ref SmtpPassword
+      Events:
+        ProxyApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SupportApi
+            Path: /{proxy+}
+            Method: ANY
+        RootApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SupportApi
+            Path: /
+            Method: ANY
+    Metadata:
+      BuildMethod: python3.12
+      BuildProperties:
+        Manifest: requirements-lambda.txt
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway HTTP API endpoint URL
+    Value: !Sub "https://${SupportApi}.execute-api.${AWS::Region}.amazonaws.com"
